@@ -1,6 +1,6 @@
 """Extract separate HTML views into processed JSONL files.
 
-Requires ``beautifulsoup4`` and ``pyarrow``. Mainly read in small Parquet
+Requires ``beautifulsoup4`` and ``pyarrow``. Read in small Parquet
 batches, then each HTML document is parsed individually to bound peak memory.
 
 """

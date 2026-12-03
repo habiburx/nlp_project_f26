@@ -14,8 +14,8 @@ env/
 
 # Generated model and training outputs
 model_output/
-/data/processed/train.jsonl
-/data/raw/train.parquet
+/data/processed/
+/data/raw/
 
 # LaTeX
 *.aux

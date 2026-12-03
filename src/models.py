@@ -1,4 +1,4 @@
-"""Train and save BrowseSafe page-classification models.
+"""Train and save BrowseSafe page classification models.
 
 Examples:
     python -m pip install torch transformers
@@ -174,12 +174,22 @@ def page_chunks(tokenizer: Any, text: str) -> list[dict[str, list[int]]]:
 
 
 def pool_page_logits(
-    torch: Any, chunk_logits: Any, chunk_to_page: list[int], page_count: int
+    torch: Any,
+    chunk_logits: Any,
+    chunk_to_page: list[int],
+    page_count: int,
+    pooling: str = "max",
 ) -> Any:
-    """Max-pool each page's chunk logits into one page-level score vector."""
+    """Pool chunk logits into page logits with max or mean pooling."""
+    if pooling not in {"max", "mean"}:
+        raise ValueError("pooling must be 'max' or 'mean'")
+
+    def pooled(logits: Any) -> Any:
+        return logits.max(dim=0).values if pooling == "max" else logits.mean(dim=0)
+
     return torch.stack(
         [
-            chunk_logits[
+            pooled(chunk_logits[
                 torch.tensor(
                     [
                         index
@@ -188,7 +198,7 @@ def pool_page_logits(
                     ],
                     device=chunk_logits.device,
                 )
-            ].max(dim=0).values
+            ])
             for page in range(page_count)
         ]
     )
@@ -250,7 +260,12 @@ def _split_training_pages(
 
 
 def _transformer_page_scores(
-    torch: Any, model: Any, tokenizer: Any, pages: list[tuple[str, str]], device: Any
+    torch: Any,
+    model: Any,
+    tokenizer: Any,
+    pages: list[tuple[str, str]],
+    device: Any,
+    pooling: str = "max",
 ) -> list[float]:
     scores = []
     label_ids = {label: index for index, label in enumerate(LABELS)}
@@ -262,7 +277,9 @@ def _transformer_page_scores(
             model_inputs = tokenizer.pad(chunks, return_tensors="pt")
             model_inputs = {key: value.to(device) for key, value in model_inputs.items()}
             chunk_logits = model(**model_inputs).logits
-            page_logits = pool_page_logits(torch, chunk_logits, chunk_to_page, 1)
+            page_logits = pool_page_logits(
+                torch, chunk_logits, chunk_to_page, 1, pooling=pooling
+            )
             yes_probability = torch.softmax(page_logits, dim=1)[
                 0, label_ids["yes"]
             ]
@@ -333,8 +350,11 @@ def train_transformer_model(
     epochs: int = DEFAULT_TRANSFORMER_EPOCHS,
     seed: int = 42,
     device_name: str = "auto",
+    pooling: str = "max",
 ) -> Path:
     """Fine-tune one transformer and select its checkpoint on validation F1."""
+    if pooling not in {"max", "mean"}:
+        raise ValueError("pooling must be 'max' or 'mean'")
     try:
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
@@ -384,7 +404,11 @@ def train_transformer_model(
             model_inputs = {key: value.to(device) for key, value in model_inputs.items()}
             chunk_logits = model(**model_inputs).logits
             page_logits = pool_page_logits(
-                torch, chunk_logits, chunk_to_page, len(page_indices)
+                torch,
+                chunk_logits,
+                chunk_to_page,
+                len(page_indices),
+                pooling=pooling,
             )
             labels = torch.tensor(
                 [label_ids[training_pages[index][0]] for index in page_indices],
@@ -399,7 +423,7 @@ def train_transformer_model(
             running_loss += float(loss.detach().cpu())
 
         validation_scores = _transformer_page_scores(
-            torch, model, tokenizer, validation_pages, device
+            torch, model, tokenizer, validation_pages, device, pooling=pooling
         )
         validation_labels = [label for label, _ in validation_pages]
         threshold, validation_f1 = _select_f1_threshold(
@@ -414,6 +438,7 @@ def train_transformer_model(
             best_validation_f1 = validation_f1
             best_threshold = threshold
             model.config.decision_threshold = best_threshold
+            model.config.chunk_pooling = pooling
             model.save_pretrained(output_dir)
 
     tokenizer.save_pretrained(output_dir)
@@ -430,6 +455,7 @@ def train_distilbert_model(
     epochs: int = DEFAULT_TRANSFORMER_EPOCHS,
     seed: int = 42,
     device_name: str = "auto",
+    pooling: str = "max",
 ) -> Path:
     """Train the DistilBERT member of the four-model comparison."""
     return train_transformer_model(
@@ -439,6 +465,7 @@ def train_distilbert_model(
         epochs=epochs,
         seed=seed,
         device_name=device_name,
+        pooling=pooling,
     )
 
 
@@ -463,6 +490,12 @@ def main() -> None:
         default="auto",
         help="use CPU, CUDA, or automatically avoid CUDA with less than 3 GiB free",
     )
+    parser.add_argument(
+        "--pooling",
+        choices=("max", "mean"),
+        default="max",
+        help="chunk pooling strategy for transformer page scores",
+    )
     args = parser.parse_args()
 
     if args.tier in {"tfidf", "all"}:
@@ -471,12 +504,14 @@ def main() -> None:
         train_distilbert_model(
             epochs=args.epochs,
             device_name=args.device,
+            pooling=args.pooling,
         )
     if args.tier in {"transformer", "all"}:
         train_transformer_model(
             model_name=args.transformer_model,
             epochs=args.epochs,
             device_name=args.device,
+            pooling=args.pooling,
         )
 
 

@@ -1,0 +1,11 @@
+beautifulsoup4
+pyarrow
+scikit-learn
+joblib
+torch
+transformers
+lime
+matplotlib
+jupyter
+ipykernel
+pytest

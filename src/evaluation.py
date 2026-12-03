@@ -1,13 +1,5 @@
 """Evaluate saved BrowseSafe models and report overall and subgroup metrics.
 
-The processed dataset contains binary labels and extracted HTML views, but no
-per-example taxonomy labels. To calculate taxonomy breakdowns, fill in the
-generated annotations CSV with ``hiding_strategy``, ``linguistic_style``,
-``domain``, and ``attack_type`` values. Use ``hidden`` or ``visible_text`` for
-hiding strategy and ``explicit``, ``indirect``, or ``stealth`` for linguistic
-style. Attack types and domains should use the dataset's taxonomy labels. The
-CSV's ``row`` column matches the zero-based line order in ``test.jsonl``.
-
 Examples:
     python src/evaluation.py --
     python src/evaluation.py --annotations model_output/evaluation/evaluation_annotations_template.csv
@@ -189,6 +181,11 @@ def _predict_transformer(
     model.eval()
     label_ids = {label: index for index, label in enumerate(LABELS)}
     threshold = float(getattr(model.config, "decision_threshold", 0.5))
+    pooling = str(getattr(model.config, "chunk_pooling", "max"))
+    if pooling not in {"max", "mean"}:
+        raise ValueError(
+            f"Transformer chunk pooling must be 'max' or 'mean', got {pooling!r}"
+        )
     if not 0.0 <= threshold <= 1.0:
         raise ValueError(
             f"Transformer decision threshold must be between 0 and 1, got {threshold}"
@@ -210,7 +207,11 @@ def _predict_transformer(
             model_inputs = {key: value.to(device) for key, value in model_inputs.items()}
             chunk_logits = model(**model_inputs).logits
             page_logits = pool_page_logits(
-                torch, chunk_logits, chunk_to_page, len(page_batch)
+                torch,
+                chunk_logits,
+                chunk_to_page,
+                len(page_batch),
+                pooling=pooling,
             )
             probabilities = torch.softmax(page_logits, dim=1)
             page_scores = [
@@ -457,6 +458,12 @@ def main() -> None:
         action="append",
         help="saved model path; repeat to compare models (default: discover all)",
     )
+    parser.add_argument(
+        "--tier",
+        choices=("tfidf", "distilbert", "transformer", "all"),
+        default=None,
+        help="evaluate one model tier or all four saved model artifacts",
+    )
     parser.add_argument("--model-dir", type=Path, default=MODEL_DIR)
     parser.add_argument("--test", type=Path, default=TEST_PATH)
     parser.add_argument("--annotations", type=Path)
@@ -468,7 +475,25 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    model_paths = args.model or _discover_models(args.model_dir)
+    tier_paths = {
+        "tfidf": [
+            args.model_dir / "tfidf_models" / "tfidf_linear_svm.joblib",
+            args.model_dir / "tfidf_models" / "tfidf_logistic_regression.joblib",
+        ],
+        "distilbert": [args.model_dir / "distilbert_model"],
+        "transformer": [args.model_dir / "transformer_model"],
+        "all": [
+            args.model_dir / "tfidf_models" / "tfidf_linear_svm.joblib",
+            args.model_dir / "tfidf_models" / "tfidf_logistic_regression.joblib",
+            args.model_dir / "distilbert_model",
+            args.model_dir / "transformer_model",
+        ],
+    }
+    if args.model and args.tier:
+        parser.error("--model and --tier cannot be used together")
+    model_paths = args.model or (
+        tier_paths[args.tier] if args.tier else _discover_models(args.model_dir)
+    )
     model_names = [_model_name(path) for path in model_paths]
     duplicates = sorted(
         name for name in set(model_names) if model_names.count(name) > 1
