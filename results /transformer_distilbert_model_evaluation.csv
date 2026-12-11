@@ -1,0 +1,2 @@
+model,breakdown,group,n,positive_support,benign_support,precision,recall,f1,balanced_accuracy,false_positive_rate
+transformer_distilbert_model,overall,all,3680,1824,1856,0.4955077593248026,0.9978070175438597,0.6621793705657631,0.4997116984271023,0.9983836206896551

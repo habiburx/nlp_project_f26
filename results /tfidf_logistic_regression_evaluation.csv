@@ -1,0 +1,2 @@
+model,breakdown,group,n,positive_support,benign_support,precision,recall,f1,balanced_accuracy,false_positive_rate
+tfidf_logistic_regression,overall,all,3680,1824,1856,0.897489539748954,0.7055921052631579,0.7900552486187845,0.8131947595281306,0.07920258620689655

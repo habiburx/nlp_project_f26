@@ -1,0 +1,2 @@
+model,breakdown,group,n,positive_support,benign_support,precision,recall,f1,balanced_accuracy,false_positive_rate
+transformer_transformer_model,overall,all,3680,1824,1856,0.4976731453599781,0.9967105263157895,0.663867080518532,0.5040125907441017,0.9886853448275862

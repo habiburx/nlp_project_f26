@@ -10,7 +10,7 @@ DATASET_URL = "https://huggingface.co/datasets/perplexity-ai/browsesafe-bench/re
 DATASET_FILES = ("train.parquet", "test.parquet")
 RAW_DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "raw" 
 
-
+# download parquet dataset from huggingface
 def download_dataset(output_dir: Path = RAW_DATA_DIR) -> list[Path]:
     output_dir.mkdir(parents=True, exist_ok=True)
     downloaded_files = []

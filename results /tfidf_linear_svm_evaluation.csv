@@ -1,0 +1,2 @@
+model,breakdown,group,n,positive_support,benign_support,precision,recall,f1,balanced_accuracy,false_positive_rate
+tfidf_linear_svm,overall,all,3680,1824,1856,0.8730867346938775,0.7505482456140351,0.8071933962264152,0.8216642090139141,0.10721982758620689
