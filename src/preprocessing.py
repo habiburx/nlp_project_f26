@@ -25,8 +25,8 @@ BATCH_SIZE = 16
 NON_VISIBLE_TAGS = {"head", "script", "style", "noscript", "template"}
 
 
+# Check whether an HTML tag is hidden through attributes or inline CSS.
 def _is_hidden(tag: Tag) -> bool:
-    """Return whether a tag has a common HTML or inline-CSS hidden signal."""
     if tag.has_attr("hidden") or str(tag.get("aria-hidden", "")).lower() == "true":
         return True
 
@@ -49,6 +49,7 @@ def _is_hidden(tag: Tag) -> bool:
     return False
 
 
+# Check whether any ancestor of an HTML tag is hidden.
 def _has_hidden_ancestor(tag: Tag) -> bool:
     parent = tag.parent
     while isinstance(parent, Tag):
@@ -58,6 +59,7 @@ def _has_hidden_ancestor(tag: Tag) -> bool:
     return False
 
 
+# Determine whether an HTML tag is in a hidden or non-visible context.
 def _is_invisible_context(tag: Tag) -> bool:
     current: Tag | None = tag
     while current is not None:
@@ -68,6 +70,7 @@ def _is_invisible_context(tag: Tag) -> bool:
     return False
 
 
+# Parse HTML and extract the visible text and auxiliary data views.
 def extract_views(html: str) -> dict[str, Any]:
     """Extract visible text, comments, hidden markup, and selected attributes."""
     soup = BeautifulSoup(html, "html.parser")
@@ -108,6 +111,7 @@ def extract_views(html: str) -> dict[str, Any]:
     }
 
 
+# Read validated records from a Parquet file and yield extracted views.
 def _iter_records(parquet_path: Path) -> Iterator[dict[str, Any]]:
     parquet_file = pq.ParquetFile(parquet_path)
     required_columns = {"content", "label"}
@@ -127,12 +131,12 @@ def _iter_records(parquet_path: Path) -> Iterator[dict[str, Any]]:
             yield {"label": row["label"], **extract_views(html)}
 
 
+# Process one data split and write its records to an atomic JSONL file.
 def preprocess_split(
     split: str,
     raw_dir: Path = RAW_DATA_DIR,
     output_dir: Path = PROCESSED_DATA_DIR,
 ) -> Path:
-    """Process one Parquet split and atomically save it as JSONL."""
     if split not in SPLITS:
         raise ValueError(f"Unknown split {split!r}; expected one of {', '.join(SPLITS)}")
 
@@ -170,6 +174,7 @@ def preprocess_split(
     return destination
 
 
+# Process the configured train and test dataset splits.
 def preprocess_dataset() -> list[Path]:
     """Process both dataset splits."""
     return [preprocess_split(split) for split in SPLITS]

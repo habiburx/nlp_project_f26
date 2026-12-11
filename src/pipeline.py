@@ -31,6 +31,7 @@ class TriageResult:
     findings: list[dict[str, Any]]
 
 
+# Extract searchable text segments from DOM nodes and HTML comments.
 def _extract_segments(soup: Any) -> list[dict[str, str]]:
     from bs4 import Comment
 
@@ -59,13 +60,13 @@ def _extract_segments(soup: Any) -> list[dict[str, str]]:
     return segments
 
 
+# Classify the HTML page and return its triage action and suspicious segments.
 def triage_html(
     source: str,
     model_path: Path = DEFAULT_MODEL,
     allow_threshold: float = 0.35,
     escalate_threshold: float = 0.65,
 ) -> TriageResult:
-    """Classify a page, localize suspicious spans, and choose a safe action."""
     if not 0.0 <= allow_threshold <= escalate_threshold <= 1.0:
         raise ValueError(
             "thresholds must satisfy 0 <= allow_threshold <= escalate_threshold <= 1"
@@ -122,12 +123,12 @@ def triage_html(
     return TriageResult(action=action, page_score=page_score, findings=findings)
 
 
+# Remove DOM nodes whose findings meet the remediation threshold.
 def remediate_html(
     source: str,
     findings: list[dict[str, Any]],
     remediation_threshold: float = 0.65,
 ) -> str:
-    """Remove only the DOM nodes identified as suspicious."""
     if not 0.0 <= remediation_threshold <= 1.0:
         raise ValueError("remediation_threshold must be between 0 and 1")
     try:
@@ -155,6 +156,7 @@ def remediate_html(
     return str(soup)
 
 
+# Parse command-line arguments and run the HTML triage pipeline.
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("html", help="raw HTML to triage")
