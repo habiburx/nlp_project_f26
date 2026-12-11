@@ -1,4 +1,4 @@
-# BrowseSafe-Bench Prompt-Injection Classification
+# BrowseSafe Bench Prompt Injection Classification
 
 This project prepares the BrowseSafe-Bench HTML dataset, trains and compares
 exactly four classifiers (TF-IDF Linear SVM, TF-IDF Logistic Regression,
